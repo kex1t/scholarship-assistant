@@ -1,0 +1,43 @@
+@prefix : <http://www.semanticweb.org/scholarship/ontology#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+:StudentShape
+    a sh:NodeShape ;
+    sh:targetClass :Student ;
+    sh:property [
+        sh:path :fullName ;
+        sh:datatype xsd:string ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:message "У студента должно быть указано ФИО"
+    ] ;
+    sh:property [
+        sh:path :groupName ;
+        sh:datatype xsd:string ;
+        sh:minCount 1 ;
+        sh:message "У студента должна быть указана группа"
+    ] ;
+    sh:property [
+        sh:path :course ;
+        sh:datatype xsd:integer ;
+        sh:minInclusive 1 ;
+        sh:maxInclusive 6 ;
+        sh:message "Курс должен быть от 1 до 6"
+    ] .
+
+:ScholarshipShape
+    a sh:NodeShape ;
+    sh:targetClass :Scholarship ;
+    sh:property [
+        sh:path :scholarshipName ;
+        sh:datatype xsd:string ;
+        sh:minCount 1 ;
+        sh:message "У стипендии должно быть название"
+    ] ;
+    sh:property [
+        sh:path :amount ;
+        sh:datatype xsd:decimal ;
+        sh:minExclusive 0 ;
+        sh:message "Размер стипендии должен быть положительным числом"
+    ] .

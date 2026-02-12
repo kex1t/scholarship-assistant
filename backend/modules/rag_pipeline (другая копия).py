@@ -1,0 +1,280 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+
+import json
+import ollama
+import subprocess
+from typing import List, Dict, Any, Optional
+import re
+
+class RAGPipeline:
+    """RAG-агент с автоматическим выбором доступной модели Ollama"""
+    
+    def __init__(self, model_name: Optional[str] = None):
+        """
+        Инициализация RAG-агента.
+        Если model_name указана и доступна — используется она.
+        Иначе автоматически выбирается первая подходящая модель.
+        """
+        available_models = self._get_available_models()
+        
+        if not available_models:
+            print("⚠️ В Ollama не найдено ни одной модели.")
+            print("👉 Установите модель, например: ollama pull llama3.2:3b")
+            self.model_name = None
+            return
+        
+        if model_name and model_name in available_models:
+            self.model_name = model_name
+            print(f"🤖 Используется указанная модель: {self.model_name}")
+        else:
+            selected = None
+            for model in available_models:
+                if 'embed' not in model.lower():
+                    selected = model
+                    break
+            if not selected:
+                selected = available_models[0]
+            self.model_name = selected
+            print(f"🤖 Автоматически выбрана модель: {self.model_name}")
+        
+        print(f"📋 Доступные модели: {', '.join(available_models)}")
+        
+        try:
+            ollama.list()
+            print("✅ Ollama доступна")
+        except Exception as e:
+            print(f"⚠️ Ollama не отвечает: {e}")
+    
+    def _get_available_models(self) -> List[str]:
+        models = []
+        try:
+            result = subprocess.run(
+                ['ollama', 'list'], 
+                capture_output=True, 
+                text=True, 
+                check=False
+            )
+            if result.returncode == 0:
+                lines = result.stdout.strip().split('\n')
+                for line in lines[1:]:
+                    if line.strip():
+                        parts = line.split()
+                        if parts:
+                            models.append(parts[0])
+            else:
+                print(f"⚠️ Ошибка выполнения ollama list: {result.stderr}")
+        except FileNotFoundError:
+            print("❌ Ollama не установлена или не найдена в PATH")
+        except Exception as e:
+            print(f"❌ Не удалось получить список моделей: {e}")
+        return models
+    
+    def extract_scholarship_facts(self, document_text: str) -> List[Dict[str, Any]]:
+        # ... (без изменений, как в текущем файле) ...
+        if not self.model_name:
+            print("❌ Модель не выбрана. Невозможно выполнить запрос.")
+            return []
+        prompt = f"""
+        Ты - система извлечения структурированной информации о стипендиях.
+        Проанализируй текст документа и извлеки ВСЕ упоминания о стипендиях.
+        ВЕРНИ ТОЛЬКО JSON-МАССИВ, без пояснений, без markdown, без ```json.
+        
+        Формат каждого элемента:
+        {{
+            "scholarship_name": "название стипендии",
+            "amount": число (размер в рублях),
+            "criteria": "критерии назначения",
+            "category": "academic/social/special",
+            "source": "название документа",
+            "order_number": "номер приказа (если есть)",
+            "order_date": "дата приказа (если есть)"
+        }}
+
+        Текст документа:
+        {document_text[:2000]}
+        """
+        try:
+            response = ollama.chat(
+                model=self.model_name,
+                messages=[{"role": "user", "content": prompt}],
+                options={"temperature": 0.1}
+            )
+            content = response['message']['content'].strip()
+            content = re.sub(r'```json\s*', '', content)
+            content = re.sub(r'```\s*', '', content)
+            facts = json.loads(content)
+            if isinstance(facts, dict):
+                facts = [facts]
+            print(f"✅ Извлечено {len(facts)} фактов о стипендиях")
+            return facts
+        except Exception as e:
+            print(f"❌ Ошибка извлечения фактов: {e}")
+            return []
+    
+    def extract_student_facts(self, document_text: str) -> List[Dict[str, Any]]:
+        # ... (без изменений) ...
+        if not self.model_name:
+            print("❌ Модель не выбрана. Невозможно выполнить запрос.")
+            return []
+        prompt = f"""
+        Ты - система извлечения информации о студентах.
+        Найди в тексте все упоминания студентов и их данных.
+        ВЕРНИ ТОЛЬКО JSON-МАССИВ, без пояснений.
+        
+        Формат:
+        {{
+            "full_name": "ФИО студента",
+            "group": "название группы",
+            "course": курс (число),
+            "student_id": "номер студенческого (если есть)",
+            "social_status": "сирота/инвалид/малоимущий/нет",
+            "average_grade": средний балл (число, если есть)
+        }}
+
+        Текст:
+        {document_text[:2000]}
+        """
+        try:
+            response = ollama.chat(
+                model=self.model_name,
+                messages=[{"role": "user", "content": prompt}],
+                options={"temperature": 0.1}
+            )
+            content = response['message']['content'].strip()
+            content = re.sub(r'```json\s*|```\s*', '', content)
+            facts = json.loads(content)
+            if isinstance(facts, dict):
+                facts = [facts]
+            print(f"✅ Извлечено {len(facts)} фактов о студентах")
+            return facts
+        except Exception as e:
+            print(f"❌ Ошибка извлечения данных студентов: {e}")
+            return []
+    
+    # ========== ИЗМЕНЁННЫЙ МЕТОД ==========
+    def natural_language_to_sparql(self, question: str) -> str:
+        """
+        Конвертация естественного языка в SPARQL-запрос.
+        Использует подробное описание онтологии и примеры.
+        """
+        if not self.model_name:
+            print("❌ Модель не выбрана. Невозможно выполнить запрос.")
+            return ""
+        
+        prompt = f"""
+        Ты — эксперт по SPARQL. Перед тобой онтология управления стипендиями.
+        
+        КЛАССЫ:
+        - :Student — студент
+        - :Scholarship — стипендия
+        - :Appointment — назначение стипендии (связь студента и стипендии)
+        - :Order — приказ
+        - :RegulatoryDocument — нормативный документ
+        - :AcademicRecord — успеваемость
+        - :Department — кафедра/институт
+        
+        СВОЙСТВА (Data properties):
+        - :fullName — ФИО студента (тип xsd:string, domain :Student)
+        - :groupName — группа (xsd:string, domain :Student)
+        - :course — курс (xsd:integer, domain :Student)
+        - :studentId — номер студенческого (xsd:string, domain :Student)
+        - :hasSocialStatus — социальный статус (xsd:string, domain :Student)
+        - :averageGrade — средний балл (xsd:decimal, domain :AcademicRecord)
+        - :scholarshipName — название стипендии (xsd:string, domain :Scholarship)
+        - :amount — размер стипендии (xsd:decimal, domain :Scholarship)
+        - :orderNumber — номер приказа (xsd:string, domain :Order)
+        - :orderDate — дата приказа (xsd:date, domain :Order)
+        - :appointmentDate — дата назначения (xsd:date, domain :Appointment)
+        
+        СВЯЗИ (Object properties):
+        - :hasStudent — связывает :Appointment с :Student
+        - :hasScholarship — связывает :Appointment с :Scholarship
+        - :approvedByOrder — связывает :Appointment с :Order
+        - :basedOnDocument — связывает :Appointment с :RegulatoryDocument
+        - :studiesAt — связывает :Student с :Department
+        - :hasAcademicRecord — связывает :Student с :AcademicRecord
+        
+        ПРИМЕРЫ ЗАПРОСОВ:
+        
+        Вопрос: "Покажи всех студентов"
+        SPARQL:
+        PREFIX : <http://www.semanticweb.org/scholarship/ontology#>
+        SELECT ?student ?fullName ?groupName ?course
+        WHERE {{
+            ?student a :Student .
+            ?student :fullName ?fullName .
+            ?student :groupName ?groupName .
+            OPTIONAL {{ ?student :course ?course . }}
+        }}
+        
+        Вопрос: "Кто получает социальную стипендию?"
+        SPARQL:
+        PREFIX : <http://www.semanticweb.org/scholarship/ontology#>
+        SELECT ?student ?fullName ?scholarshipName ?amount
+        WHERE {{
+            ?appointment a :Appointment .
+            ?appointment :hasStudent ?student .
+            ?appointment :hasScholarship ?scholarship .
+            ?student :fullName ?fullName .
+            ?scholarship :scholarshipName ?scholarshipName .
+            ?scholarship :amount ?amount .
+            FILTER(CONTAINS(LCASE(?scholarshipName), "социальная"))
+        }}
+        
+        Вопрос: "Какой размер академической стипендии?"
+        SPARQL:
+        PREFIX : <http://www.semanticweb.org/scholarship/ontology#>
+        SELECT ?scholarshipName ?amount
+        WHERE {{
+            ?scholarship a :Scholarship .
+            ?scholarship :scholarshipName ?scholarshipName .
+            ?scholarship :amount ?amount .
+            FILTER(CONTAINS(LCASE(?scholarshipName), "академическая"))
+        }}
+        
+        Вопрос: "Выведи список студентов в формате JSON"
+        SPARQL:
+        PREFIX : <http://www.semanticweb.org/scholarship/ontology#>
+        SELECT ?fullName ?groupName ?course ?studentId ?hasSocialStatus
+        WHERE {{
+            ?student a :Student .
+            ?student :fullName ?fullName .
+            ?student :groupName ?groupName .
+            OPTIONAL {{ ?student :course ?course . }}
+            OPTIONAL {{ ?student :studentId ?studentId . }}
+            OPTIONAL {{ ?student :hasSocialStatus ?hasSocialStatus . }}
+        }}
+        
+        ТЕПЕРЬ ТВОЯ ОЧЕРЕДЬ. Сгенерируй ТОЛЬКО SPARQL-запрос (без пояснений, без комментариев, без обрамления ```) для вопроса:
+        {question}
+        
+        SPARQL:
+        """
+        
+        try:
+            response = ollama.chat(
+                model=self.model_name,
+                messages=[{"role": "user", "content": prompt}],
+                options={"temperature": 0.1, "max_tokens": 500}
+            )
+            
+            query = response['message']['content'].strip()
+            
+            # Очистка от возможных обрамлений
+            query = re.sub(r'^```sparql\s*', '', query)
+            query = re.sub(r'\s*```$', '', query)
+            
+            # Добавляем PREFIX, если его нет
+            if 'PREFIX' not in query:
+                query = 'PREFIX : <http://www.semanticweb.org/scholarship/ontology#>\n' + query
+            
+            # Убираем лишние пустые строки
+            query = re.sub(r'\n\s*\n', '\n', query)
+            
+            print(f"🔍 Сгенерирован SPARQL запрос:\n{query}")
+            return query
+            
+        except Exception as e:
+            print(f"❌ Ошибка генерации SPARQL: {e}")
+            return ""

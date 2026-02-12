@@ -1,0 +1,43 @@
+# Virtual environment
+venv/
+env/
+ENV/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+# Vector store & databases
+chroma_db/
+chroma/
+chromadb/
+fuseki/
+*.db
+*.rdb
+
+# Docker volumes
+docker/volumes/
+ollama_models/
+
+# IDE settings
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Config with secrets (if any)
+*.env
+config/local.py
+
+# Large files (models, data)
+*.ttl.bak
+*.nt
+*.owl.bak
+
+# Streamlit secrets
+.streamlit/secrets.toml

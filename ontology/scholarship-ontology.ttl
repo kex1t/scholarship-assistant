@@ -1,0 +1,178 @@
+@prefix : <http://www.semanticweb.org/scholarship/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xml: <http://www.w3.org/XML/1998/namespace> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+
+<http://www.semanticweb.org/scholarship/ontology> rdf:type owl:Ontology .
+
+#################################################################
+#                         КЛАССЫ
+#################################################################
+
+:Student rdf:type owl:Class ;
+    rdfs:label "Студент"@ru ;
+    rdfs:comment "Обучающийся вуза"@ru .
+
+:Scholarship rdf:type owl:Class ;
+    rdfs:label "Стипендия"@ru ;
+    rdfs:comment "Вид денежного вознаграждения студента"@ru .
+
+:Order rdf:type owl:Class ;
+    rdfs:label "Приказ"@ru ;
+    rdfs:comment "Распорядительный документ"@ru .
+
+:RegulatoryDocument rdf:type owl:Class ;
+    rdfs:label "Нормативный документ"@ru ;
+    rdfs:comment "Положение, инструкция, регламент"@ru .
+
+:Appointment rdf:type owl:Class ;
+    rdfs:label "Назначение"@ru ;
+    rdfs:comment "Факт назначения стипендии студенту"@ru .
+
+:AcademicRecord rdf:type owl:Class ;
+    rdfs:label "Успеваемость"@ru ;
+    rdfs:comment "Академические показатели студента"@ru .
+
+:Department rdf:type owl:Class ;
+    rdfs:label "Кафедра/Институт"@ru .
+
+#################################################################
+#                         СВОЙСТВА
+#################################################################
+
+# ----------------- Объектные свойства (связи между классами) -----------------
+
+:hasStudent rdf:type owl:ObjectProperty ;
+    rdfs:domain :Appointment ;
+    rdfs:range :Student ;
+    rdfs:label "имеет студента"@ru .
+
+:hasScholarship rdf:type owl:ObjectProperty ;
+    rdfs:domain :Appointment ;
+    rdfs:range :Scholarship ;
+    rdfs:label "назначена стипендия"@ru .
+
+:approvedByOrder rdf:type owl:ObjectProperty ;
+    rdfs:domain :Appointment ;
+    rdfs:range :Order ;
+    rdfs:label "утверждено приказом"@ru .
+
+:basedOnDocument rdf:type owl:ObjectProperty ;
+    rdfs:domain :Appointment ;
+    rdfs:range :RegulatoryDocument ;
+    rdfs:label "на основании документа"@ru .
+
+:studiesAt rdf:type owl:ObjectProperty ;
+    rdfs:domain :Student ;
+    rdfs:range :Department ;
+    rdfs:label "обучается в"@ru .
+
+:hasAcademicRecord rdf:type owl:ObjectProperty ;
+    rdfs:domain :Student ;
+    rdfs:range :AcademicRecord ;
+    rdfs:label "имеет успеваемость"@ru .
+
+# ----------------- Дата-свойства (атрибуты) -----------------
+
+:fullName rdf:type owl:DatatypeProperty ;
+    rdfs:domain :Student ;
+    rdfs:range xsd:string ;
+    rdfs:label "ФИО"@ru .
+
+:studentId rdf:type owl:DatatypeProperty ;
+    rdfs:domain :Student ;
+    rdfs:range xsd:string ;
+    rdfs:label "Номер студенческого билета"@ru .
+
+:groupName rdf:type owl:DatatypeProperty ;
+    rdfs:domain :Student ;
+    rdfs:range xsd:string ;
+    rdfs:label "Группа"@ru .
+
+:course rdf:type owl:DatatypeProperty ;
+    rdfs:domain :Student ;
+    rdfs:range xsd:integer ;
+    rdfs:label "Курс"@ru .
+
+:scholarshipName rdf:type owl:DatatypeProperty ;
+    rdfs:domain :Scholarship ;
+    rdfs:range xsd:string ;
+    rdfs:label "Название стипендии"@ru .
+
+:amount rdf:type owl:DatatypeProperty ;
+    rdfs:domain :Scholarship ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "Размер стипендии"@ru .
+
+:orderNumber rdf:type owl:DatatypeProperty ;
+    rdfs:domain :Order ;
+    rdfs:range xsd:string ;
+    rdfs:label "Номер приказа"@ru .
+
+:orderDate rdf:type owl:DatatypeProperty ;
+    rdfs:domain :Order ;
+    rdfs:range xsd:date ;
+    rdfs:label "Дата приказа"@ru .
+
+:appointmentDate rdf:type owl:DatatypeProperty ;
+    rdfs:domain :Appointment ;
+    rdfs:range xsd:date ;
+    rdfs:label "Дата назначения"@ru .
+
+:averageGrade rdf:type owl:DatatypeProperty ;
+    rdfs:domain :AcademicRecord ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "Средний балл"@ru .
+
+:semester rdf:type owl:DatatypeProperty ;
+    rdfs:domain :AcademicRecord ;
+    rdfs:range xsd:string ;
+    rdfs:label "Семестр"@ru .
+
+:hasSocialStatus rdf:type owl:DatatypeProperty ;
+    rdfs:domain :Student ;
+    rdfs:range xsd:string ;
+    rdfs:label "Социальный статус (сирота, инвалид, малоимущий)"@ru .
+
+#################################################################
+#                    ПРИМЕРЫ ЭКЗЕМПЛЯРОВ
+#################################################################
+
+:student_001 rdf:type :Student ;
+    :fullName "Иванов Петр Сергеевич" ;
+    :studentId "ИВТ-21-01" ;
+    :groupName "ИВТ-421" ;
+    :course 4 ;
+    :hasSocialStatus "сирота" ;
+    :studiesAt :department_cmc .
+
+:student_002 rdf:type :Student ;
+    :fullName "Петрова Анна Викторовна" ;
+    :studentId "ИВТ-21-15" ;
+    :groupName "ИВТ-422" ;
+    :course 4 ;
+    :averageGrade 4.95 .
+
+:scholarship_academic rdf:type :Scholarship ;
+    :scholarshipName "Государственная академическая стипендия" ;
+    :amount 2000.00 .
+
+:scholarship_social rdf:type :Scholarship ;
+    :scholarshipName "Государственная социальная стипендия" ;
+    :amount 3000.00 .
+
+:order_001 rdf:type :Order ;
+    :orderNumber "23-СТ/24" ;
+    :orderDate "2024-02-15"^^xsd:date .
+
+:appointment_001 rdf:type :Appointment ;
+    :hasStudent :student_001 ;
+    :hasScholarship :scholarship_social ;
+    :approvedByOrder :order_001 ;
+    :appointmentDate "2024-02-15"^^xsd:date .
+
+:department_cmc rdf:type :Department ;
+    :fullName "Кафедра вычислительной математики и кибернетики"@ru .
